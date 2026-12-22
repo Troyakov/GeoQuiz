@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -24,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.geoquiz.ui.theme.GeoQuizTheme
+import kotlinx.coroutines.launch
 
 data class Question(val text: String, val answer: Boolean)
 
@@ -67,6 +71,25 @@ fun GeoQuizScreen() {
     var quizFinished by remember { mutableStateOf(false) }
 
     val isLastQuestion = currentIndex == questionList.lastIndex
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun handleAnswer(userAnswer: Boolean) {
+        if (isAnswered) return
+        if (questionList[currentIndex].answer == userAnswer) {
+            correctCount++
+        }
+        isAnswered = true
+
+        if (isLastQuestion) {
+            quizFinished = true
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    "Результат: $correctCount из ${questionList.size} правильных!"
+                )
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -76,7 +99,8 @@ fun GeoQuizScreen() {
                     containerColor = Color(0xFF6200EE)
                 )
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -96,7 +120,6 @@ fun GeoQuizScreen() {
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Кнопки TRUE/FALSE прячем и блокируем после ответа
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -104,13 +127,7 @@ fun GeoQuizScreen() {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Button(
-                    onClick = {
-                        if (!isAnswered) {
-                            if (questionList[currentIndex].answer) correctCount++
-                            isAnswered = true
-                            if (isLastQuestion) quizFinished = true
-                        }
-                    },
+                    onClick = { handleAnswer(true) },
                     enabled = !isAnswered,
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                 ) {
@@ -118,13 +135,7 @@ fun GeoQuizScreen() {
                 }
 
                 Button(
-                    onClick = {
-                        if (!isAnswered) {
-                            if (!questionList[currentIndex].answer) correctCount++
-                            isAnswered = true
-                            if (isLastQuestion) quizFinished = true
-                        }
-                    },
+                    onClick = { handleAnswer(false) },
                     enabled = !isAnswered,
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                 ) {
@@ -134,7 +145,6 @@ fun GeoQuizScreen() {
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Кнопка NEXT: активна только после ответа и не на последнем вопросе
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
